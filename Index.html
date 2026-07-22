@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firebase Phone Auth</title>
+    <style>
+/* बेसिक रीसेट और फ़ॉन्ट */
+* {
+    box-sizing: border-box;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background-color: #f4f7f6;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+}
+
+/* मेन कार्ड कंटेनर */
+.container {
+    background-color: #ffffff;
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+    width: 100%;
+    max-width: 400px;
+}
+
+/* इनपुट फ़ील्ड्स */
+input[type="text"] {
+    width: 100%;
+    padding: 12px 15px;
+    margin-bottom: 15px;
+    border: 1px solid #cccccc;
+    border-radius: 6px;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.3s ease;
+}
+
+input[type="text"]:focus {
+    border-color: #007bff;
+}
+
+/* बटन स्टाइलिंग */
+input[type="button"] {
+    width: 100%;
+    padding: 12px;
+    background-color: #007bff;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+}
+
+input[type="button"]:hover {
+    background-color: #0056b3;
+}
+
+/* reCAPTCHA कंटेनर */
+#recaptcha-container {
+    margin-bottom: 15px;
+    display: flex;
+    justify-content: center;
+}
+
+/* मैसेज टेक्स्ट (सफलता / एरर) */
+.p-conf, .n-conf {
+    display: none;
+    margin-top: 15px;
+    padding: 10px;
+    border-radius: 6px;
+    text-align: center;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+/* सक्सेस मैसेज (हरा) */
+.p-conf {
+    background-color: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+
+/* एरर मैसेज (लाल) */
+.n-conf {
+    background-color: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="sender">
+            <input type="text" id="number" placeholder="+911234567890">
+            <div id="recaptcha-container"></div>
+            <input type="button" id="send" value="Send" onclick="phoneAuth()">
+        </div>
+
+        <div id="verifier" style="display: none;">
+            <input type="text" id="verificationcode" placeholder="OTP Code">
+            <input type="button" id="verify" value="Verify" onclick="codeverify()">
+            <div class="p-conf">Number Verified</div>
+            <div class="n-conf">OTP ERROR</div>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/6.0.2/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/6.0.2/firebase-auth.js"></script>
+
+    <script>
+        // 1. Firebase Configuration
+   //     const firebaseConfig = {
+  //          apiKey: "AIzaSyC3MIN64hy_oTQfQWUHl0lID-CJkIfci0M",
+   //         authDomain: "yt-project-a29f8.firebaseapp.com",
+   //         projectId: "yt-project-a29f8",
+        //    storageBucket: "yt-project-a29f8.appspot.com",
+  //          messagingSenderId: "15989873748"
+    //    };
+      // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+//const firebaseConfig = {
+//  apiKey: "AIzaSyBN9Pab5PhRNsBWZFNGfSyxsIfUn2o-Cvk",
+//  authDomain: "otpapp-4899b.firebaseapp.com",
+//  projectId: "otpapp-4899b",
+  //storageBucket: "otpapp-4899b.firebasestorage.app",
+//  messagingSenderId: "442352397458",
+//  appId: "1:442352397458:web:f99ee3039161ff4a628a4b",
+//  measurementId: "G-TWJ0LZDR6B"
+//};
+      // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyBN9Pab5PhRNsBWZFNGfSyxsIfUn2o-Cvk",
+  authDomain: "otpapp-4899b.firebaseapp.com",
+  projectId: "otpapp-4899b",
+  storageBucket: "otpapp-4899b.firebasestorage.app",
+  messagingSenderId: "442352397458",
+  appId: "1:442352397458:web:a4710f5c30a35073628a4b",
+  measurementId: "G-01CS51TPHC"
+};
+      
+
+        // 2. Initialize Firebase (यह आपके कोड में छूटा हुआ था)
+        firebase.initializeApp(firebaseConfig);
+
+        // 3. Global Variables
+        var coderesult;
+
+        // 4. Initialize reCAPTCHA on Page Load (यह भी छूट गया था)
+        window.onload = function() {
+            window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', {
+                'size': 'normal'
+            });
+            window.recaptchaVerifier.render();
+        };
+
+        // 5. Function to send OTP
+        function phoneAuth() {
+            var number = document.getElementById('number').value;
+
+            firebase.auth().signInWithPhoneNumber(number, window.recaptchaVerifier)
+                .then(function(confirmationResult) {
+                    window.confirmationResult = confirmationResult;
+                    coderesult = confirmationResult;
+
+                    // UI Toggle
+                    document.getElementById('sender').style.display = 'none';
+                    document.getElementById('verifier').style.display = 'block';
+                })
+                .catch(function(error) {
+                    alert(error.message);
+                });
+        }
+
+        // 6. Function to verify OTP
+        function codeverify() {
+            var code = document.getElementById('verificationcode').value;
+
+            coderesult.confirm(code)
+                .then(function(result) {
+                    // querySelector का उपयोग करके गलती सुधारी गई
+                    document.querySelector('.p-conf').style.display = 'block';
+                    document.querySelector('.n-conf').style.display = 'none';
+                })
+                .catch(function(error) {
+                    document.querySelector('.p-conf').style.display = 'none';
+                    document.querySelector('.n-conf').style.display = 'block';
+                });
+        }
+    </script>
+</body>
+</html>
